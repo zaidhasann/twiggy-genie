@@ -37,6 +37,36 @@ All commerce endpoints require the Twiggy session cookie or `Authorization: Bear
 
 Closed restaurants and incompatible dishes are rejected in server code at add, preview, and place time. Placing consumes the preview and creates the order in one database transaction. Delivery status is derived from `placed_at`, prep time, and ETA at read time; no worker or cron job is needed. Restaurant descriptions are never included in commerce responses.
 
+## MCP server
+
+The stateless Streamable HTTP MCP endpoint is `/mcp`. It requires an `Authorization: Bearer <token>` header and exposes `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart`, `remove_from_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, and `cancel_order`. Each tool has Zod input/output schemas and calls only the commerce service layer. Restaurant descriptions are excluded.
+
+For local development, create an evaluation token with `POST /api/eval/token`, then connect an MCP client to `http://localhost:3000/mcp` with that bearer token. VS Code's `mcp.json` can use:
+
+```json
+{
+  "servers": {
+    "twiggy-genie": {
+      "type": "http",
+      "url": "https://YOUR-VERCEL-DOMAIN/mcp",
+      "headers": {
+        "Authorization": "Bearer ${input:twiggyToken}"
+      }
+    }
+  },
+  "inputs": [
+    {
+      "id": "twiggyToken",
+      "type": "promptString",
+      "description": "Twiggy evaluation token",
+      "password": true
+    }
+  ]
+}
+```
+
+The official SDK v2 `createMcpHandler` is used for per-request stateless handling. The MCP server was protocol-tested in-process with the official TypeScript client; the Inspector UI/CLI requires Node.js 22.23.4 or newer, while this workspace currently has Node.js 22.11.0.
+
 ## Environment
 
 See `.env.example` for the expected server-side variables. The Supabase service role key is privileged and must remain server-only. Do not expose it through `NEXT_PUBLIC_*` variables.
@@ -47,4 +77,4 @@ See `.env.example` for the expected server-side variables. The Supabase service 
 - `npm run lint` runs ESLint.
 - `npm run build` creates the production build.
 
-MCP, chat, deployment, and real-agent eval features are being added in subsequent milestones.
+Chat, deployment, and real-agent eval features are being added in subsequent milestones.

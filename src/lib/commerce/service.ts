@@ -566,7 +566,7 @@ export async function placeOrder(
     total: result.total as number,
     placed_at: result.placed_at as string,
     eta_minutes: result.eta_minutes as number,
-    status: "PLACED",
+    status: "PLACED" as const,
   };
 }
 
@@ -626,5 +626,5 @@ export async function cancelOrder(user: CommerceUser, orderId: string) {
   if (!updated) {
     throw new CommerceError("Order is no longer cancellable.", 409, "ORDER_NOT_CANCELLABLE");
   }
-  return { order_id: updated.id as string, status: "CANCELLED", total: updated.total as number };
+  return { order_id: updated.id as string, status: "CANCELLED" as const, total: updated.total as number };
 }

@@ -1,9 +1,17 @@
 import type { OrderRow } from "./types";
 
+export type OrderStatus =
+  | "PLACED"
+  | "ACCEPTED"
+  | "PREPARING"
+  | "OUT_FOR_DELIVERY"
+  | "DELIVERED"
+  | "CANCELLED";
+
 export function computedOrderStatus(
   order: Pick<OrderRow, "placed_at" | "prep_minutes" | "eta_minutes" | "cancelled_at">,
   now = new Date(),
-): string {
+): OrderStatus {
   if (order.cancelled_at) {
     return "CANCELLED";
   }
