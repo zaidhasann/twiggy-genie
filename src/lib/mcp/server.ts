@@ -194,7 +194,7 @@ export function createCommerceMcpHandler(user: CommerceUser) {
       server.registerTool(
         "add_to_cart",
         {
-          description: "Add a compatible dish to the user's cart. Server checks restaurant hours, diet, allergens, and quantity.",
+          description: "Add a compatible dish to the user's cart. Server checks restaurant hours, diet, allergens, quantity, and the saved profile budget.",
           inputSchema: addCartItemMcpSchema,
           outputSchema: resultSchema(cartResult),
         },
@@ -203,7 +203,7 @@ export function createCommerceMcpHandler(user: CommerceUser) {
       server.registerTool(
         "update_cart",
         {
-          description: "Set the quantity of a dish already in the user's cart.",
+          description: "Set the quantity of a dish already in the user's cart, subject to the saved profile budget.",
           inputSchema: updateCartItemMcpSchema,
           outputSchema: resultSchema(cartResult),
         },

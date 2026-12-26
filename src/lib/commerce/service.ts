@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { CommerceError } from "./errors";
-import { assertCartWithinLimit } from "./cart-budget";
+import { assertCartWithinLimit, effectiveCartLimit } from "./cart-budget";
 import { etaMinutes, isDishAllowed, isRestaurantOpen } from "./guards";
 import { computedOrderStatus } from "./order-status";
 import {
@@ -190,6 +190,7 @@ async function validateCart(user: CommerceUser): Promise<{
   if (contents.items.length === 0) {
     throw new CommerceError("Your cart is empty.", 409, "CART_EMPTY");
   }
+  assertCartWithinLimit(contents.total, user.profile.budget ?? undefined);
 
   const restaurantIds = new Set(contents.items.map((item) => item.dish.restaurant_id));
   if (restaurantIds.size !== 1) {
@@ -392,7 +393,7 @@ export async function addToCart(
   }
   assertCartWithinLimit(
     currentTotal + dish.price * input.quantity,
-    input.maxCartTotal,
+    effectiveCartLimit(user.profile.budget, input.maxCartTotal),
   );
   const mutation = existing
     ? getSupabaseAdmin()
@@ -442,7 +443,10 @@ export async function updateCartItem(
     const quantity = cartItem.id === item.id ? input.quantity : cartItem.quantity;
     return total + currentDish.price * quantity;
   }, 0);
-  assertCartWithinLimit(currentTotal, input.maxCartTotal);
+  assertCartWithinLimit(
+    currentTotal,
+    effectiveCartLimit(user.profile.budget, input.maxCartTotal),
+  );
 
   const { error } = await getSupabaseAdmin()
     .from("cart_items")
