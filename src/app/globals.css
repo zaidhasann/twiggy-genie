@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #fffaf3;
+  color: #25251f;
+  font-family: Arial, Helvetica, sans-serif;
+}
