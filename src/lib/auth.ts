@@ -168,10 +168,7 @@ export async function login(
 }
 
 export async function getUser(): Promise<AuthUser | null> {
-  const requestHeaders = await headers();
-  const authorization = requestHeaders.get("authorization");
-  const cookieToken = (await cookies()).get(SESSION_COOKIE)?.value;
-  const token = extractSessionToken(authorization, cookieToken);
+  const token = await getSessionToken();
 
   if (!token) {
     return null;
@@ -205,6 +202,13 @@ export async function getUser(): Promise<AuthUser | null> {
   }
 
   return { ...user, profile: await getProfile(user.id) };
+}
+
+export async function getSessionToken(): Promise<string | null> {
+  const requestHeaders = await headers();
+  const authorization = requestHeaders.get("authorization");
+  const cookieToken = (await cookies()).get(SESSION_COOKIE)?.value;
+  return extractSessionToken(authorization, cookieToken) ?? null;
 }
 
 export function setSessionCookie(response: NextResponse, token: string): void {

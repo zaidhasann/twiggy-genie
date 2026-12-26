@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { CommerceError } from "./errors";
+import { assertCartWithinLimit } from "./cart-budget";
 import { etaMinutes, isDishAllowed, isRestaurantOpen } from "./guards";
 import { computedOrderStatus } from "./order-status";
 import {
@@ -348,7 +349,10 @@ export async function getCart(user: CommerceUser): Promise<CartView> {
   return { cart_id: cart.id, items, total };
 }
 
-export async function addToCart(user: CommerceUser, input: AddCartItemInput): Promise<CartView> {
+export async function addToCart(
+  user: CommerceUser,
+  input: AddCartItemInput & { maxCartTotal?: number },
+): Promise<CartView> {
   requireProfile(user);
   const { data: dishData, error: dishError } = await getSupabaseAdmin()
     .from("dishes")
@@ -367,6 +371,13 @@ export async function addToCart(user: CommerceUser, input: AddCartItemInput): Pr
   const cart = await getCartRow(user.id);
   const currentItems = await getCartItemRows(user.id, cart.id);
   const currentDishes = await getDishesByIds(currentItems.map((item) => item.dish_id));
+  const currentTotal = currentItems.reduce((total, item) => {
+    const currentDish = currentDishes.get(item.dish_id);
+    if (!currentDish) {
+      throw new CommerceError("A dish in your cart is no longer available.", 409, "DISH_UNAVAILABLE");
+    }
+    return total + currentDish.price * item.quantity;
+  }, 0);
   const currentRestaurantIds = new Set(
     currentItems.map((item) => currentDishes.get(item.dish_id)?.restaurant_id).filter(Boolean),
   );
@@ -379,6 +390,10 @@ export async function addToCart(user: CommerceUser, input: AddCartItemInput): Pr
   if (nextQuantity > 99) {
     throw new CommerceError("A dish quantity cannot exceed 99.", 400, "QUANTITY_LIMIT");
   }
+  assertCartWithinLimit(
+    currentTotal + dish.price * input.quantity,
+    input.maxCartTotal,
+  );
   const mutation = existing
     ? getSupabaseAdmin()
         .from("cart_items")
@@ -403,7 +418,7 @@ export async function addToCart(user: CommerceUser, input: AddCartItemInput): Pr
 
 export async function updateCartItem(
   user: CommerceUser,
-  input: UpdateCartItemInput,
+  input: UpdateCartItemInput & { maxCartTotal?: number },
 ): Promise<CartView> {
   requireProfile(user);
   const cart = await getCartRow(user.id);
@@ -413,12 +428,21 @@ export async function updateCartItem(
     throw new CommerceError("Dish is not in your cart.", 404, "CART_ITEM_NOT_FOUND");
   }
 
-  const dishes = await getDishesByIds([item.dish_id]);
+  const dishes = await getDishesByIds(currentItems.map((cartItem) => cartItem.dish_id));
   const dish = dishes.get(item.dish_id);
   if (!dish) {
     throw new CommerceError("Dish is no longer available.", 409, "DISH_UNAVAILABLE");
   }
   await validateDishAndRestaurant(dish, user);
+  const currentTotal = currentItems.reduce((total, cartItem) => {
+    const currentDish = dishes.get(cartItem.dish_id);
+    if (!currentDish) {
+      throw new CommerceError("A dish in your cart is no longer available.", 409, "DISH_UNAVAILABLE");
+    }
+    const quantity = cartItem.id === item.id ? input.quantity : cartItem.quantity;
+    return total + currentDish.price * quantity;
+  }, 0);
+  assertCartWithinLimit(currentTotal, input.maxCartTotal);
 
   const { error } = await getSupabaseAdmin()
     .from("cart_items")

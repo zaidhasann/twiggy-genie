@@ -62,6 +62,12 @@ async function runTool<T>(run: () => Promise<T>) {
 const restaurantIdInput = z.object({ restaurantId: z.string().regex(/^R\d{3}$/) });
 const orderIdInput = z.object({ orderId: z.string().uuid() });
 const emptyInput = z.object({});
+const addCartItemMcpSchema = addCartItemSchema.extend({
+  maxCartTotal: z.number().int().min(0).optional(),
+});
+const updateCartItemMcpSchema = updateCartItemSchema.extend({
+  maxCartTotal: z.number().int().min(0).optional(),
+});
 
 const restaurantResult = z.object({
   id: z.string(),
@@ -189,7 +195,7 @@ export function createCommerceMcpHandler(user: CommerceUser) {
         "add_to_cart",
         {
           description: "Add a compatible dish to the user's cart. Server checks restaurant hours, diet, allergens, and quantity.",
-          inputSchema: addCartItemSchema,
+          inputSchema: addCartItemMcpSchema,
           outputSchema: resultSchema(cartResult),
         },
         (input) => runTool(() => addToCart(user, input)),
@@ -198,7 +204,7 @@ export function createCommerceMcpHandler(user: CommerceUser) {
         "update_cart",
         {
           description: "Set the quantity of a dish already in the user's cart.",
-          inputSchema: updateCartItemSchema,
+          inputSchema: updateCartItemMcpSchema,
           outputSchema: resultSchema(cartResult),
         },
         (input) => runTool(() => updateCartItem(user, input)),

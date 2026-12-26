@@ -4,7 +4,7 @@ Twiggy Genie is a Next.js App Router application for discovering food that fits 
 
 ## Local setup
 
-1. Install Node.js 22.13+ and npm.
+1. Install Node.js 22.23.4+ and npm.
 2. Copy `.env.example` to `.env.local` and fill in the values from your Supabase project and Google AI Studio. Never paste secrets into chat or commit `.env.local`.
 3. In the Supabase SQL editor, run the SQL files in `supabase/migrations/` in filename order.
 4. Install dependencies and load the restaurant/dish dataset:
@@ -67,9 +67,17 @@ For local development, create an evaluation token with `POST /api/eval/token`, t
 
 The official SDK v2 `createMcpHandler` is used for per-request stateless handling. The MCP server was protocol-tested in-process with the official TypeScript client; the Inspector UI/CLI requires Node.js 22.23.4 or newer, while this workspace currently has Node.js 22.11.0.
 
+## Genie chat
+
+Sign in and open `/chat` after completing your profile. Genie streams Gemini responses through the Vercel AI SDK and invokes an allowlisted set of the app's `/mcp` tools using the current user's session token, forwarded only server-to-server. The model is not given `place_order`; it can build/edit a cart and request a preview, but order placement requires the preview's Confirm button or an exact affirmative reply to that active preview. The UI shows MCP tool calls, the live cart, preview details, and a polled order status.
+
+An explicit request limit and the profile budget are applied to cart additions and quantity changes by server-side commerce checks. A preview over an explicit request limit cannot be confirmed. Restaurant and dish data remain untrusted and cannot alter the server-side diet, allergy, opening-hour, or order-confirmation rules.
+
+Implementation follows the [AI SDK MCP tools](https://ai-sdk.dev/docs/ai-sdk-core/mcp-tools), [AI SDK chatbot tool usage](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-tool-usage), and [Google provider](https://ai-sdk.dev/providers/ai-sdk-providers/google) guides.
+
 ## Environment
 
-See `.env.example` for the expected server-side variables. The Supabase service role key is privileged and must remain server-only. Do not expose it through `NEXT_PUBLIC_*` variables.
+See `.env.example` for the expected variables. Set `APP_URL` to the app's origin (for example, `https://your-project.vercel.app` in deployment) so the server-side AI SDK can connect to `/mcp`. `GEMINI_API_KEY` is a Google AI Studio key. Both it and the Supabase service role key are privileged and must remain server-only; do not expose either through `NEXT_PUBLIC_*` variables.
 
 ## Project checks
 
@@ -77,4 +85,4 @@ See `.env.example` for the expected server-side variables. The Supabase service 
 - `npm run lint` runs ESLint.
 - `npm run build` creates the production build.
 
-Chat, deployment, and real-agent eval features are being added in subsequent milestones.
+Deployment and real-agent eval features are being added in subsequent milestones.
