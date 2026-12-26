@@ -39,12 +39,17 @@ create table if not exists public.dishes (
   name text not null,
   veg_type text not null check (veg_type in ('veg', 'egg', 'nonveg')),
   jain_friendly boolean not null,
-  spice_level smallint not null check (spice_level between 1 and 5),
+  spice_level smallint not null check (spice_level between 0 and 5),
   allergens text[] not null default '{}',
   price integer not null check (price >= 0),
   prep_minutes smallint not null check (prep_minutes >= 0),
   rating double precision not null check (rating between 0 and 5)
 );
+
+alter table public.dishes
+  drop constraint if exists dishes_spice_level_check;
+alter table public.dishes
+  add constraint dishes_spice_level_check check (spice_level between 0 and 5);
 
 create table if not exists public.carts (
   id uuid primary key default gen_random_uuid(),
@@ -107,3 +112,14 @@ alter table public.previews enable row level security;
 alter table public.orders enable row level security;
 
 -- Access is through trusted server routes using the service role. Never expose that key to clients.
+grant usage on schema public to service_role;
+grant all privileges on table
+  public.users,
+  public.profiles,
+  public.restaurants,
+  public.dishes,
+  public.carts,
+  public.cart_items,
+  public.previews,
+  public.orders
+to service_role;

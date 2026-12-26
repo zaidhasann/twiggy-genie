@@ -123,6 +123,7 @@ export async function POST(request: Request) {
     });
 
     const mcpTools = await client.tools({ schemas: genieMcpToolSchemas });
+    const modelId = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
     const messages = await validateUIMessages({
       messages: parsed.data.messages,
       tools: mcpTools,
@@ -148,7 +149,7 @@ export async function POST(request: Request) {
     };
     const google = createGoogle({ apiKey: process.env.GEMINI_API_KEY });
     const result = streamText({
-      model: google(process.env.GEMINI_MODEL || "gemini-2.5-flash"),
+      model: google(modelId),
       system: systemPrompt(user.profile, priceLimit),
       messages: await convertToModelMessages(messages, { tools }),
       tools,
@@ -162,7 +163,20 @@ export async function POST(request: Request) {
     });
 
     return createUIMessageStreamResponse({
-      stream: toUIMessageStream({ stream: result.stream }),
+      stream: toUIMessageStream({
+        stream: result.stream,
+        originalMessages: messages,
+        messageMetadata: ({ part }) => part.type === "finish"
+          ? {
+            model: modelId,
+            usage: {
+              inputTokens: part.totalUsage.inputTokens,
+              outputTokens: part.totalUsage.outputTokens,
+              totalTokens: part.totalUsage.totalTokens,
+            },
+          }
+          : undefined,
+      }),
     });
   } catch (error) {
     try {

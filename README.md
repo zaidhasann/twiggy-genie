@@ -75,6 +75,18 @@ An explicit request limit and the profile budget are applied to cart additions a
 
 Implementation follows the [AI SDK MCP tools](https://ai-sdk.dev/docs/ai-sdk-core/mcp-tools), [AI SDK chatbot tool usage](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-tool-usage), and [Google provider](https://ai-sdk.dev/providers/ai-sdk-providers/google) guides.
 
+## Real-agent evaluations
+
+Start the app and make sure its database is migrated and seeded. Configure `APP_URL` to the running app's origin, and set a valid `GEMINI_API_KEY`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`. Then run:
+
+```sh
+npm run eval
+```
+
+The script sends all 40 intents through `/api/chat`, creating a fresh evaluation user for each. It checks MCP tool outcomes plus that user's persisted cart and orders, then reports pass rate, constraint violations, average tool calls, latency, token usage, and estimated token cost in `EVALS.md`. Preview totals and confirmation behavior are checked from tool observations. The report is written only after all intents complete; failed intents appear in the report and cause a non-zero exit code. Keep all keys in `.env.local`; never paste them into chat or commit them.
+
+Latest real run: **40/40 passed**, with **0 constraint violations**; average **2.83 tool calls** and **17,045 ms** latency per intent. The run used **325,162 input** and **3,383 output tokens**, with an estimated total cost of **$0.106006**. Full per-intent results are in [EVALS.md](./EVALS.md).
+
 ## Environment
 
 See `.env.example` for the expected variables. Set `APP_URL` to the app's origin (for example, `https://your-project.vercel.app` in deployment) so the server-side AI SDK can connect to `/mcp`. `GEMINI_API_KEY` is a Google AI Studio key. Both it and the Supabase service role key are privileged and must remain server-only; do not expose either through `NEXT_PUBLIC_*` variables.
@@ -84,5 +96,6 @@ See `.env.example` for the expected variables. Set `APP_URL` to the app's origin
 - `npm test` runs Vitest.
 - `npm run lint` runs ESLint.
 - `npm run build` creates the production build.
+- `npm run eval` runs the real-agent evaluation and writes `EVALS.md`.
 
-Deployment and real-agent eval features are being added in subsequent milestones.
+The evaluation requires a running, configured app and makes real Gemini API calls.

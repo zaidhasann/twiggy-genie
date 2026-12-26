@@ -13,3 +13,5 @@ create index if not exists sessions_user_expiry_idx
   on public.sessions(user_id, expires_at);
 
 alter table public.sessions enable row level security;
+
+grant all privileges on table public.sessions to service_role;
