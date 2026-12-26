@@ -24,6 +24,19 @@ Create an account at `/signup`, log in at `/login`, and edit location and food p
 
 For isolated API testing, send `POST /api/eval/token` a JSON body such as `{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}`. It creates a fresh evaluation user with that city's centre as the default location and returns `{"token":"..."}`. Use the returned value only as a bearer token; do not share it.
 
+## Commerce API
+
+All commerce endpoints require the Twiggy session cookie or `Authorization: Bearer <token>`.
+
+- `GET /api/restaurants` accepts `cuisine`, `veg`, `maxPrice`, `minRating`, and `maxEtaMinutes`.
+- `GET /api/restaurants/{restaurantId}/menu` returns the user's compatible menu items.
+- `GET|POST|PATCH|DELETE /api/cart` views, adds, sets quantity, or removes a cart item.
+- `POST /api/preview` creates a five-minute confirmation tied to that user's cart version and address.
+- `POST /api/orders` accepts `{"confirmation_id":"…","confirm_high_value":false}`.
+- `GET /api/orders/{orderId}` tracks; `POST /api/orders/{orderId}/cancel` cancels a newly placed order.
+
+Closed restaurants and incompatible dishes are rejected in server code at add, preview, and place time. Placing consumes the preview and creates the order in one database transaction. Delivery status is derived from `placed_at`, prep time, and ETA at read time; no worker or cron job is needed. Restaurant descriptions are never included in commerce responses.
+
 ## Environment
 
 See `.env.example` for the expected server-side variables. The Supabase service role key is privileged and must remain server-only. Do not expose it through `NEXT_PUBLIC_*` variables.
@@ -34,4 +47,4 @@ See `.env.example` for the expected server-side variables. The Supabase service 
 - `npm run lint` runs ESLint.
 - `npm run build` creates the production build.
 
-Commerce, MCP, chat, deployment, and real-agent eval features are being added in subsequent milestones.
+MCP, chat, deployment, and real-agent eval features are being added in subsequent milestones.
