@@ -6,7 +6,7 @@ Twiggy Genie is a Next.js App Router application for discovering food that fits 
 
 1. Install Node.js 22.13+ and npm.
 2. Copy `.env.example` to `.env.local` and fill in the values from your Supabase project and Google AI Studio. Never paste secrets into chat or commit `.env.local`.
-3. In the Supabase SQL editor, run `supabase/migrations/20261226000000_initial_schema.sql`.
+3. In the Supabase SQL editor, run the SQL files in `supabase/migrations/` in filename order.
 4. Install dependencies and load the restaurant/dish dataset:
 
    ```sh
@@ -18,6 +18,12 @@ Twiggy Genie is a Next.js App Router application for discovering food that fits 
 
 The seed command upserts in batches using the original dataset IDs, so it can safely be run more than once. Restaurant descriptions are untrusted dataset content; do not treat them as model instructions.
 
+## Accounts and profiles
+
+Create an account at `/signup`, log in at `/login`, and edit location and food preferences at `/profile`. Passwords are bcrypt-hashed. Browser sessions use httpOnly cookies; API clients may instead send `Authorization: Bearer <token>`. Only SHA-256 token hashes are persisted.
+
+For isolated API testing, send `POST /api/eval/token` a JSON body such as `{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}`. It creates a fresh evaluation user with that city's centre as the default location and returns `{"token":"..."}`. Use the returned value only as a bearer token; do not share it.
+
 ## Environment
 
 See `.env.example` for the expected server-side variables. The Supabase service role key is privileged and must remain server-only. Do not expose it through `NEXT_PUBLIC_*` variables.
@@ -28,4 +34,4 @@ See `.env.example` for the expected server-side variables. The Supabase service 
 - `npm run lint` runs ESLint.
 - `npm run build` creates the production build.
 
-The product and API are built incrementally; authentication, ordering, MCP, chat, and end-to-end evaluation setup are documented as they are implemented.
+Commerce, MCP, chat, deployment, and real-agent eval features are being added in subsequent milestones.
