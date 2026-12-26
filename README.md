@@ -91,6 +91,10 @@ Latest real run: **40/40 passed**, with **0 constraint violations**; average **2
 
 See `.env.example` for the expected variables. Set `APP_URL` to the app's origin (for example, `https://your-project.vercel.app` in deployment) so the server-side AI SDK can connect to `/mcp`. `GEMINI_API_KEY` is a Google AI Studio key. Both it and the Supabase service role key are privileged and must remain server-only; do not expose either through `NEXT_PUBLIC_*` variables.
 
+## Deployment
+
+Live URL: **not deployed yet**. For a Vercel deployment, configure the environment variables from `.env.example` in the project settings and set `APP_URL` to the final deployment origin. Keep `SUPABASE_SERVICE_ROLE_KEY` and `GEMINI_API_KEY` server-only.
+
 ## Project checks
 
 - `npm test` runs Vitest.
@@ -99,3 +103,5 @@ See `.env.example` for the expected variables. Set `APP_URL` to the app's origin
 - `npm run eval` runs the real-agent evaluation and writes `EVALS.md`.
 
 The evaluation requires a running, configured app and makes real Gemini API calls.
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for confirmation flow, trust boundaries, and known limitations.
