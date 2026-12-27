@@ -43,13 +43,13 @@ function systemPrompt(
   ].join("\n");
 }
 
-function getMcpEndpoint(): string {
-  const appUrl = process.env.APP_URL;
-  if (!appUrl) {
-    throw new Error("APP_URL must be configured for the Genie MCP connection.");
+function getMcpEndpoint(requestUrl?: string): string {
+  const baseUrl = requestUrl ?? process.env.APP_URL;
+  if (!baseUrl) {
+    throw new Error("APP_URL is not configured for the Genie MCP connection.");
   }
 
-  const endpoint = new URL("/mcp", appUrl);
+  const endpoint = new URL("/mcp", baseUrl);
   if (
     !["http:", "https:"].includes(endpoint.protocol) ||
     endpoint.username ||
@@ -112,7 +112,7 @@ export async function POST(request: Request) {
     client = await createMCPClient({
       transport: {
         type: "http",
-        url: getMcpEndpoint(),
+        url: getMcpEndpoint(request.url),
         headers: { Authorization: `Bearer ${token}` },
         redirect: "error",
       },
