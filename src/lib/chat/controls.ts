@@ -1,12 +1,28 @@
+import { CITIES } from "@/lib/validation";
+import type { City } from "@/lib/profile-types";
+
 export type ChatMessageText = {
   role: string;
   parts: ReadonlyArray<{ type: string; text?: string }>;
 };
 
+export function extractCity(text: string): City | null {
+  return CITIES.find((city) => new RegExp(`\\b${city}\\b`, "i").test(text)) ?? null;
+}
+
+export function latestRequestedCity(messages: readonly ChatMessageText[]): City | null {
+  const latestUserMessage = [...messages].reverse().find((message) => message.role === "user");
+  return latestUserMessage?.parts
+    .filter((part) => part.type === "text")
+    .map((part) => extractCity(part.text ?? ""))
+    .find((value): value is City => value !== null) ?? null;
+}
+
 export function extractPriceLimit(text: string): number | null {
   const patterns = [
-    /(?:under|below|less than|up to|upto|within|at most|no more than|budget(?: of| is)?|spend(?: no more than)?|price limit(?: of)?|limit(?:ed)? to)\s*(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{3})+|\d{2,7})\b/i,
-    /(?:₹|rs\.?|inr)\s*(\d{1,3}(?:,\d{3})+|\d{2,7})\s*(?:max(?:imum)?|limit|or less|and under)\b/i,
+    /(?:under|below|less than|up to|upto|within|at most|no more than|budget(?: of| is)?|spend(?: no more than)?|price limit(?: of)?|(?:preview\s+)?limit(?:\s+(?:is|of))?|limit(?:ed)? to)\s*(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{3})+|\d{1,7})\b/i,
+    /(?:₹|rs\.?|inr)\s*(\d{1,3}(?:,\d{3})+|\d{1,7})\s*(?:max(?:imum)?|limit|or less|and under)\b/i,
+    /(?:increase|raise|set|change)\s+(?:my\s+)?(?:budget|spending limit|price limit)\s+(?:to|at)\s*(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:,\d{3})+|\d{1,7})\b/i,
   ];
 
   for (const pattern of patterns) {

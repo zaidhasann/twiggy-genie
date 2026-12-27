@@ -55,6 +55,7 @@ export type CartView = {
   cart_id: string;
   items: CartItemView[];
   total: number;
+  budget_warning: string | null;
 };
 
 export type OrderRow = {

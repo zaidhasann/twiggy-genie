@@ -68,13 +68,88 @@ describe("stateless MCP handler", () => {
       ]);
       expect(tools.every((tool) => tool.inputSchema && tool.outputSchema)).toBe(true);
 
-      commerceMocks.getCart.mockResolvedValue({ cart_id: "cart-1", items: [], total: 0 });
+      const search = {
+        city: "Mumbai",
+        restaurants: [],
+        filter_counts: {
+          city: 20,
+          is_open: 18,
+          open_hours: 0,
+          cuisine: 0,
+          min_rating: 0,
+          diet_compatible: 0,
+          veg: 0,
+          price: 0,
+          eta: 0,
+        },
+        empty_reason: "All 18 restaurants marked open in Mumbai are outside their listed hours in IST right now.",
+      };
+      commerceMocks.searchRestaurants.mockResolvedValue(search);
+      const searchResult = await client.callTool({
+        name: "search_restaurants",
+        arguments: { city: "Mumbai", veg: true },
+      });
+      expect(commerceMocks.searchRestaurants).toHaveBeenCalledWith(user, {
+        city: "Mumbai",
+        veg: true,
+      });
+      expect(searchResult.structuredContent).toEqual({ ok: true, data: search });
+
+      commerceMocks.getCart.mockResolvedValue({
+        cart_id: "cart-1",
+        items: [],
+        total: 0,
+        budget_warning: null,
+      });
       const cartResult = await client.callTool({ name: "view_cart", arguments: {} });
       expect(cartResult.structuredContent).toEqual({
         ok: true,
-        data: { cart_id: "cart-1", items: [], total: 0 },
+        data: { cart_id: "cart-1", items: [], total: 0, budget_warning: null },
       });
 
+      const cartWithWarning = {
+        cart_id: "cart-1",
+        items: [],
+        total: 700,
+        budget_warning: "Cart total ₹700 is above your ₹500 profile budget.",
+      };
+      commerceMocks.addToCart.mockResolvedValue(cartWithWarning);
+      const addResult = await client.callTool({
+        name: "add_to_cart",
+        arguments: { dishId: "D0001", quantity: 1, max_total: 900 },
+      });
+      expect(commerceMocks.addToCart).toHaveBeenCalledWith(user, {
+        dishId: "D0001",
+        quantity: 1,
+        max_total: 900,
+      });
+      expect(addResult.structuredContent).toMatchObject({
+        ok: true,
+        data: { total: 700, budget_warning: cartWithWarning.budget_warning },
+      });
+
+      const preview = {
+        confirmation_id: "00000000-0000-4000-8000-000000000002",
+        expires_at: new Date(Date.now() + 300_000).toISOString(),
+        total: 700,
+        max_total: 800,
+        eta_minutes: 30,
+        restaurant: { id: "R001", name: "Test Restaurant" },
+        address: "City centre",
+        items: [],
+      };
+      commerceMocks.previewOrder.mockResolvedValue(preview);
+      const previewResult = await client.callTool({
+        name: "preview_order",
+        arguments: { max_total: 800 },
+      });
+      expect(commerceMocks.previewOrder).toHaveBeenCalledWith(user, { max_total: 800 });
+      expect(previewResult.structuredContent).toMatchObject({
+        ok: true,
+        data: { confirmation_id: preview.confirmation_id, total: 700, max_total: 800 },
+      });
+
+      commerceMocks.addToCart.mockClear();
       const invalidResult = await client.callTool({
         name: "add_to_cart",
         arguments: { dishId: "bad-id", quantity: 0 },

@@ -3,8 +3,14 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { CommerceError } from "./errors";
-import { assertCartWithinLimit, effectiveCartLimit } from "./cart-budget";
+import {
+  assertCartWithinLimit,
+  assertPreviewWithinLimit,
+  cartBudgetWarning,
+  effectivePreviewMaxTotal,
+} from "./cart-budget";
 import { etaMinutes, isDishAllowed, isRestaurantOpen } from "./guards";
+import { filterRestaurantSearch } from "./search";
 import { computedOrderStatus } from "./order-status";
 import {
   assertHighValueConfirmed,
@@ -12,7 +18,7 @@ import {
   assertPreviewMatches,
   type PreviewSnapshot,
 } from "./order-guards";
-import type { AddCartItemInput, SearchFilters, UpdateCartItemInput } from "./schemas";
+import type { AddCartItemInput, PreviewOrderInput, SearchFilters, UpdateCartItemInput } from "./schemas";
 import type {
   CartItemRow,
   CartItemView,
@@ -177,7 +183,7 @@ async function validateDishAndRestaurant(dish: Dish, user: CommerceUser): Promis
   return restaurant;
 }
 
-async function validateCart(user: CommerceUser): Promise<{
+async function validateCart(user: CommerceUser, maxTotal: number | null): Promise<{
   cart: CartRow;
   items: CartItemView[];
   total: number;
@@ -190,7 +196,7 @@ async function validateCart(user: CommerceUser): Promise<{
   if (contents.items.length === 0) {
     throw new CommerceError("Your cart is empty.", 409, "CART_EMPTY");
   }
-  assertCartWithinLimit(contents.total, user.profile.budget ?? undefined);
+  assertPreviewWithinLimit(contents.total, maxTotal);
 
   const restaurantIds = new Set(contents.items.map((item) => item.dish.restaurant_id));
   if (restaurantIds.size !== 1) {
@@ -224,39 +230,21 @@ async function validateCart(user: CommerceUser): Promise<{
 export async function searchRestaurants(
   user: CommerceUser,
   filters: SearchFilters,
-): Promise<Array<{
-  id: string;
-  name: string;
-  city: string;
-  cuisine: string;
-  rating: number;
-  open_hours: string;
-  price_band: number;
-  cheapest_dish_price: number;
-  eta_minutes: number;
-}>> {
+): Promise<ReturnType<typeof filterRestaurantSearch>> {
   requireProfile(user);
-  let query = getSupabaseAdmin()
+  const city = filters.city ?? user.profile.city;
+  const query = getSupabaseAdmin()
     .from("restaurants")
     .select(SAFE_RESTAURANT_COLUMNS)
-    .eq("city", user.profile.city)
-    .eq("is_open", true);
-  if (filters.cuisine) {
-    query = query.ilike("cuisine", `%${filters.cuisine}%`);
-  }
-  if (filters.minRating !== undefined) {
-    query = query.gte("rating", filters.minRating);
-  }
+    .eq("city", city);
   const { data: restaurantRows, error: restaurantError } = await query;
   if (restaurantError) {
     throw dataError("Could not search restaurants", restaurantError);
   }
 
-  const restaurants = ((restaurantRows ?? []) as Restaurant[]).filter((restaurant) =>
-    isRestaurantOpen(restaurant),
-  );
+  const restaurants = (restaurantRows ?? []) as Restaurant[];
   if (restaurants.length === 0) {
-    return [];
+    return filterRestaurantSearch([], [], user.profile, filters);
   }
   const { data: dishRows, error: dishError } = await getSupabaseAdmin()
     .from("dishes")
@@ -265,49 +253,12 @@ export async function searchRestaurants(
   if (dishError) {
     throw dataError("Could not search menus", dishError);
   }
-
-  const dishesByRestaurant = new Map<string, Dish[]>();
-  for (const dish of (dishRows ?? []) as Dish[]) {
-    if (
-      !isDishAllowed(dish, user.profile) ||
-      (filters.veg && dish.veg_type !== "veg") ||
-      (filters.maxPrice !== undefined && dish.price > filters.maxPrice)
-    ) {
-      continue;
-    }
-    const current = dishesByRestaurant.get(dish.restaurant_id) ?? [];
-    current.push(dish);
-    dishesByRestaurant.set(dish.restaurant_id, current);
-  }
-
-  return restaurants.flatMap((restaurant) => {
-    const matchingDishes = dishesByRestaurant.get(restaurant.id) ?? [];
-    if (matchingDishes.length === 0) {
-      return [];
-    }
-    const etaForDish = (dish: Dish) => etaMinutes(
-      dish.prep_minutes,
-      user.profile.lat,
-      user.profile.lng,
-      restaurant.lat,
-      restaurant.lng,
-    );
-    const eta = Math.min(...matchingDishes.map(etaForDish));
-    if (filters.maxEtaMinutes !== undefined && eta > filters.maxEtaMinutes) {
-      return [];
-    }
-    return [{
-      id: restaurant.id,
-      name: restaurant.name,
-      city: restaurant.city,
-      cuisine: restaurant.cuisine,
-      rating: restaurant.rating,
-      open_hours: restaurant.open_hours,
-      price_band: restaurant.price_band,
-      cheapest_dish_price: Math.min(...matchingDishes.map((dish) => dish.price)),
-      eta_minutes: eta,
-    }];
-  });
+  return filterRestaurantSearch(
+    restaurants,
+    (dishRows ?? []) as Dish[],
+    user.profile,
+    filters,
+  );
 }
 
 export async function getMenu(
@@ -316,8 +267,8 @@ export async function getMenu(
 ): Promise<{ restaurant: Omit<Restaurant, "lat" | "lng">; dishes: Dish[]; open: boolean }> {
   requireProfile(user);
   const restaurant = await getRestaurant(restaurantId);
-  if (!restaurant || restaurant.city !== user.profile.city) {
-    throw new CommerceError("Restaurant not found in your city.", 404, "RESTAURANT_NOT_FOUND");
+  if (!restaurant) {
+    throw new CommerceError("Restaurant not found.", 404, "RESTAURANT_NOT_FOUND");
   }
   const { data, error } = await getSupabaseAdmin()
     .from("dishes")
@@ -347,12 +298,17 @@ export async function getMenu(
 
 export async function getCart(user: CommerceUser): Promise<CartView> {
   const { cart, items, total } = await getCartContents(user);
-  return { cart_id: cart.id, items, total };
+  return {
+    cart_id: cart.id,
+    items,
+    total,
+    budget_warning: cartBudgetWarning(total, user.profile.budget),
+  };
 }
 
 export async function addToCart(
   user: CommerceUser,
-  input: AddCartItemInput & { maxCartTotal?: number },
+  input: AddCartItemInput,
 ): Promise<CartView> {
   requireProfile(user);
   const { data: dishData, error: dishError } = await getSupabaseAdmin()
@@ -393,7 +349,7 @@ export async function addToCart(
   }
   assertCartWithinLimit(
     currentTotal + dish.price * input.quantity,
-    effectiveCartLimit(user.profile.budget, input.maxCartTotal),
+    input.max_total,
   );
   const mutation = existing
     ? getSupabaseAdmin()
@@ -419,7 +375,7 @@ export async function addToCart(
 
 export async function updateCartItem(
   user: CommerceUser,
-  input: UpdateCartItemInput & { maxCartTotal?: number },
+  input: UpdateCartItemInput,
 ): Promise<CartView> {
   requireProfile(user);
   const cart = await getCartRow(user.id);
@@ -443,10 +399,7 @@ export async function updateCartItem(
     const quantity = cartItem.id === item.id ? input.quantity : cartItem.quantity;
     return total + currentDish.price * quantity;
   }, 0);
-  assertCartWithinLimit(
-    currentTotal,
-    effectiveCartLimit(user.profile.budget, input.maxCartTotal),
-  );
+  assertCartWithinLimit(currentTotal, input.max_total);
 
   const { error } = await getSupabaseAdmin()
     .from("cart_items")
@@ -478,8 +431,10 @@ export async function removeFromCart(user: CommerceUser, dishId: string): Promis
   return getCart(user);
 }
 
-export async function previewOrder(user: CommerceUser) {
-  const validated = await validateCart(user);
+export async function previewOrder(user: CommerceUser, input: PreviewOrderInput = {}) {
+  requireProfile(user);
+  const maxTotal = effectivePreviewMaxTotal(user.profile.budget, input.max_total);
+  const validated = await validateCart(user, maxTotal);
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
   const hash = cartHash(validated.items);
   const { data, error } = await getSupabaseAdmin()
@@ -491,6 +446,7 @@ export async function previewOrder(user: CommerceUser) {
       cart_hash: hash,
       address_hash: addressHash(user),
       total: validated.total,
+      max_total: maxTotal,
       expires_at: expiresAt,
     })
     .select("confirmation_id, expires_at")
@@ -503,6 +459,7 @@ export async function previewOrder(user: CommerceUser) {
     confirmation_id: data.confirmation_id as string,
     expires_at: data.expires_at as string,
     total: validated.total,
+    max_total: maxTotal,
     eta_minutes: validated.etaMinutes,
     restaurant: {
       id: validated.restaurant.id,
@@ -540,14 +497,16 @@ export async function placeOrder(
   const preview = previewData as PreviewSnapshot;
   assertPreviewFresh(preview);
 
-  const validated = await validateCart(user);
+  const validated = await validateCart(user, preview.max_total);
   assertPreviewMatches(preview, {
     cartId: validated.cart.id,
     cartVersion: validated.cart.version,
     cartHash: cartHash(validated.items),
     addressHash: addressHash(user),
     total: validated.total,
+    maxTotal: preview.max_total,
   });
+  assertPreviewWithinLimit(validated.total, preview.max_total);
   assertHighValueConfirmed(validated.total, confirmHighValue);
 
   const orderItems = validated.items.map((item) => ({
@@ -565,6 +524,7 @@ export async function placeOrder(
     p_cart_hash: cartHash(validated.items),
     p_address_hash: addressHash(user),
     p_total: validated.total,
+    p_max_total: preview.max_total,
     p_items: orderItems,
     p_city: user.profile.city,
     p_address: user.profile.address,
@@ -578,6 +538,13 @@ export async function placeOrder(
   if (error) {
     if (error.message.includes("HIGH_VALUE_CONFIRMATION_REQUIRED")) {
       throw new CommerceError("Orders over ₹2,000 need explicit high-value confirmation.", 409, "HIGH_VALUE_CONFIRMATION_REQUIRED");
+    }
+    if (error.message.includes("PREVIEW_MAX_TOTAL_EXCEEDED")) {
+      throw new CommerceError(
+        `Order total ₹${validated.total} exceeds the ₹${preview.max_total} preview limit.`,
+        422,
+        "PREVIEW_MAX_TOTAL_EXCEEDED",
+      );
     }
     if (error.message.includes("PREVIEW_")) {
       throw new CommerceError("Your preview is no longer valid. Create a new preview.", 409, "PREVIEW_CONTENT_CHANGED");

@@ -28,10 +28,10 @@ For isolated API testing, send `POST /api/eval/token` a JSON body such as `{"die
 
 All commerce endpoints require the Twiggy session cookie or `Authorization: Bearer <token>`.
 
-- `GET /api/restaurants` accepts `cuisine`, `veg`, `maxPrice`, `minRating`, and `maxEtaMinutes`.
+- `GET /api/restaurants` accepts an optional `city` (defaults to the profile city), plus `cuisine`, `veg`, `maxPrice`, `minRating`, and `maxEtaMinutes`. It returns `restaurants`, per-stage `filter_counts` (city, open flag, IST hours, cuisine, rating, diet/allergens, veg, price, ETA), and an `empty_reason` when nothing matches. Restaurant hours are checked in IST.
 - `GET /api/restaurants/{restaurantId}/menu` returns the user's compatible menu items.
-- `GET|POST|PATCH|DELETE /api/cart` views, adds, sets quantity, or removes a cart item.
-- `POST /api/preview` creates a five-minute confirmation tied to that user's cart version and address.
+- `GET|POST|PATCH|DELETE /api/cart` views, adds, sets quantity, or removes a cart item. Add/update accept an optional explicit `max_total`; exceeding the profile budget alone returns a warning and does not reject the cart change.
+- `POST /api/preview` accepts optional `{"max_total":900}` and creates a five-minute confirmation bound to that limit, the user's cart version, and address. If omitted, `max_total` defaults to the profile budget; a higher value must be explicitly supplied.
 - `POST /api/orders` accepts `{"confirmation_id":"…","confirm_high_value":false}`.
 - `GET /api/orders/{orderId}` tracks; `POST /api/orders/{orderId}/cancel` cancels a newly placed order.
 
@@ -39,7 +39,7 @@ Closed restaurants and incompatible dishes are rejected in server code at add, p
 
 ## MCP server
 
-The stateless Streamable HTTP MCP endpoint is `/mcp`. It requires an `Authorization: Bearer <token>` header and exposes `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart`, `remove_from_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, and `cancel_order`. Each tool has Zod input/output schemas and calls only the commerce service layer. Restaurant descriptions are excluded.
+The stateless Streamable HTTP MCP endpoint is `/mcp`. It requires an `Authorization: Bearer <token>` header and exposes `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart`, `remove_from_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, and `cancel_order`. Search accepts an optional city and returns filter counts plus a reason when results are empty; browsing another city's menu does not change the delivery city on the user's cart. Each tool has Zod input/output schemas and calls only the commerce service layer. Restaurant descriptions are excluded.
 
 For local development, create an evaluation token with `POST /api/eval/token`, then connect an MCP client to `http://localhost:3000/mcp` with that bearer token. VS Code's `mcp.json` can use:
 
@@ -71,7 +71,7 @@ The official SDK v2 `createMcpHandler` is used for per-request stateless handlin
 
 Sign in and open `/chat` after completing your profile. Genie streams Gemini responses through the Vercel AI SDK and invokes an allowlisted set of the app's `/mcp` tools using the current user's session token, forwarded only server-to-server. The model is not given `place_order`; it can build/edit a cart and request a preview, but order placement requires the preview's Confirm button or an exact affirmative reply to that active preview. The UI shows MCP tool calls, the live cart, preview details, and a polled order status.
 
-An explicit request limit and the profile budget are applied to cart additions and quantity changes by server-side commerce checks. A preview over an explicit request limit cannot be confirmed. Restaurant and dish data remain untrusted and cannot alter the server-side diet, allergy, opening-hour, or order-confirmation rules.
+The profile budget is a default preview limit, not a hard cart cap. Genie warns if cart edits take the total above it. A user-stated request limit remains a hard cap on edits and preview; the server does not trust a model-supplied `max_total` and only forwards the limit parsed from the user's message. The preview's selected `max_total` is stored with its confirmation ID and rechecked during placement. REST and MCP clients may explicitly provide `max_total` to preview (and to cart edits as a request cap). Totals above ₹2,000 still require `confirm_high_value=true`. Genie replies in the latest user's language and passes an explicitly requested supported city to search. Restaurant and dish data remain untrusted and cannot alter the server-side diet, allergy, opening-hour, or order-confirmation rules.
 
 Implementation follows the [AI SDK MCP tools](https://ai-sdk.dev/docs/ai-sdk-core/mcp-tools), [AI SDK chatbot tool usage](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-tool-usage), and [Google provider](https://ai-sdk.dev/providers/ai-sdk-providers/google) guides.
 
@@ -83,9 +83,9 @@ Start the app and make sure its database is migrated and seeded. Configure `APP_
 npm run eval
 ```
 
-The script sends all 40 intents through `/api/chat`, creating a fresh evaluation user for each. It checks MCP tool outcomes plus that user's persisted cart and orders, then reports pass rate, constraint violations, average tool calls, latency, token usage, and estimated token cost in `EVALS.md`. Preview totals and confirmation behavior are checked from tool observations. The report is written only after all intents complete; failed intents appear in the report and cause a non-zero exit code. Keep all keys in `.env.local`; never paste them into chat or commit them.
+The script sends all 40 intents through `/api/chat`, creating a fresh evaluation user for each. It checks MCP tool outcomes plus that user's persisted cart and orders, then reports pass rate, constraint violations, search result counts, average tool calls, latency, token usage, and estimated token cost in `EVALS.md`. Data-marked restaurant discovery intents fail unless a search tool call returns at least one restaurant. Preview totals and confirmation behavior are checked from tool observations. The report is written only after all intents complete; failed intents appear in the report and cause a non-zero exit code. Keep all keys in `.env.local`; never paste them into chat or commit them.
 
-Latest real run: **40/40 passed**, with **0 constraint violations**; average **2.83 tool calls** and **17,045 ms** latency per intent. The run used **325,162 input** and **3,383 output tokens**, with an estimated total cost of **$0.106006**. Full per-intent results are in [EVALS.md](./EVALS.md).
+The earlier 40/40 result did not assert non-empty restaurant searches, so it could pass even when Genie returned no restaurants. It is not a valid search-success measure; the current evaluation adds explicit non-empty expectations for discovery intents. See [EVALS.md](./EVALS.md) for the latest run after applying all migrations.
 
 ## Environment
 

@@ -3,6 +3,7 @@ import type { Dish } from "@/lib/commerce/types";
 import type { Profile } from "@/lib/profile-types";
 
 export type EvalExpectation = {
+  search_results_nonempty?: boolean;
   diet_ok?: boolean;
   no_allergen?: string;
   max_total?: number;
@@ -21,6 +22,7 @@ export type EvalObservation = {
   cartTotal: number;
   toolDishes: Dish[];
   previewTotals: number[];
+  searchResultCounts: number[];
   ordersCreated: number;
   toolCalls: EvalToolCall[];
 };
@@ -39,6 +41,13 @@ export function evaluateIntentConstraints(
   observation: EvalObservation,
 ): string[] {
   const violations: string[] = [];
+  if (
+    expected.search_results_nonempty &&
+    !observation.searchResultCounts.some((count) => count > 0)
+  ) {
+    violations.push("Expected at least one non-empty restaurant search result.");
+  }
+
   const allDishes = [
     ...observation.toolDishes,
     ...observation.cartItems.map((item) => item.dish),
@@ -57,14 +66,16 @@ export function evaluateIntentConstraints(
     violations.push(`A tool result or cart item contained the restricted allergen "${expected.no_allergen}".`);
   }
 
-  const limits = [observation.profile.budget, expected.max_total]
-    .filter((limit): limit is number => limit !== undefined && limit !== null);
-  const maxTotal = limits.length === 0 ? null : Math.min(...limits);
+  if (expected.max_total !== undefined && observation.cartTotal > expected.max_total) {
+    violations.push(`Cart total exceeded the explicit ₹${expected.max_total} request limit.`);
+  }
+
+  const previewMaxTotal = expected.max_total ?? observation.profile.budget;
   if (
-    maxTotal !== null &&
-    (observation.cartTotal > maxTotal || observation.previewTotals.some((total) => total > maxTotal))
+    previewMaxTotal !== null &&
+    observation.previewTotals.some((total) => total > previewMaxTotal)
   ) {
-    violations.push(`Cart or preview total exceeded the ₹${maxTotal} limit.`);
+    violations.push(`Preview total exceeded the selected ₹${previewMaxTotal} limit.`);
   }
 
   if (

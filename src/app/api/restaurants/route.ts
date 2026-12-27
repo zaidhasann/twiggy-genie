@@ -6,6 +6,7 @@ import { searchSchema } from "@/lib/commerce/schemas";
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const rawFilters: Record<string, unknown> = {
+    city: params.get("city") ?? undefined,
     cuisine: params.get("cuisine") ?? undefined,
     veg: params.has("veg") ? params.get("veg") : undefined,
     maxPrice: params.has("maxPrice") ? Number(params.get("maxPrice")) : undefined,

@@ -87,6 +87,7 @@ describe("commerce safety guards", () => {
       cart_hash: "cart-hash",
       address_hash: "address-hash",
       total: 2000,
+      max_total: 3000,
       expires_at: "2026-01-01T00:05:00.000Z",
       consumed_at: null,
     };
@@ -96,6 +97,7 @@ describe("commerce safety guards", () => {
       cartHash: "cart-hash",
       addressHash: "address-hash",
       total: 2000,
+      maxTotal: 3000,
     };
 
     expect(() => assertPreviewFresh(preview, new Date("2026-01-01T00:04:59.000Z"))).not.toThrow();

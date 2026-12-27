@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomBytes, randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
-import type { NextResponse } from "next/server";
+import { connection, type NextResponse } from "next/server";
 import {
   extractSessionToken,
   hashPassword,
@@ -174,11 +174,13 @@ export async function getUser(): Promise<AuthUser | null> {
     return null;
   }
 
+  await connection();
+  const now = new Date().toISOString();
   const { data: session, error: sessionError } = await getSupabaseAdmin()
     .from("sessions")
     .select("user_id")
     .eq("token_hash", hashSessionToken(token))
-    .gt("expires_at", new Date().toISOString())
+    .gt("expires_at", now)
     .maybeSingle();
 
   if (sessionError) {

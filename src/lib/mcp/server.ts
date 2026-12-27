@@ -4,6 +4,7 @@ import { CommerceError } from "@/lib/commerce/errors";
 import {
   addCartItemSchema,
   placeOrderSchema,
+  previewOrderSchema,
   removeCartItemSchema,
   searchSchema,
   updateCartItemSchema,
@@ -62,12 +63,6 @@ async function runTool<T>(run: () => Promise<T>) {
 const restaurantIdInput = z.object({ restaurantId: z.string().regex(/^R\d{3}$/) });
 const orderIdInput = z.object({ orderId: z.string().uuid() });
 const emptyInput = z.object({});
-const addCartItemMcpSchema = addCartItemSchema.extend({
-  maxCartTotal: z.number().int().min(0).optional(),
-});
-const updateCartItemMcpSchema = updateCartItemSchema.extend({
-  maxCartTotal: z.number().int().min(0).optional(),
-});
 
 const restaurantResult = z.object({
   id: z.string(),
@@ -79,6 +74,23 @@ const restaurantResult = z.object({
   price_band: z.number(),
   cheapest_dish_price: z.number(),
   eta_minutes: z.number(),
+});
+
+const restaurantSearchResult = z.object({
+  city: z.string(),
+  restaurants: z.array(restaurantResult),
+  filter_counts: z.object({
+    city: z.number().int().nonnegative(),
+    is_open: z.number().int().nonnegative(),
+    open_hours: z.number().int().nonnegative(),
+    cuisine: z.number().int().nonnegative(),
+    min_rating: z.number().int().nonnegative(),
+    diet_compatible: z.number().int().nonnegative(),
+    veg: z.number().int().nonnegative(),
+    price: z.number().int().nonnegative(),
+    eta: z.number().int().nonnegative(),
+  }),
+  empty_reason: z.string().nullable(),
 });
 
 const dishResult = z.object({
@@ -105,12 +117,14 @@ const cartResult = z.object({
   cart_id: z.string(),
   items: z.array(cartItemResult),
   total: z.number(),
+  budget_warning: z.string().nullable(),
 });
 
 const previewResult = z.object({
   confirmation_id: z.string().uuid(),
   expires_at: z.string(),
   total: z.number(),
+  max_total: z.number().int().min(0).nullable(),
   eta_minutes: z.number(),
   restaurant: z.object({ id: z.string(), name: z.string() }),
   address: z.string(),
@@ -163,16 +177,16 @@ export function createCommerceMcpHandler(user: CommerceUser) {
       server.registerTool(
         "search_restaurants",
         {
-          description: "Find open restaurants in the user's city. Results are filtered by their diet and allergies; supports cuisine, veg, price, rating, and ETA filters.",
+          description: "Find restaurants in the requested city (defaults to the user's profile city). Results include per-filter counts and an empty_reason explaining why no restaurant matched.",
           inputSchema: searchSchema,
-          outputSchema: resultSchema(z.array(restaurantResult)),
+          outputSchema: resultSchema(restaurantSearchResult),
         },
         (filters) => runTool(() => searchRestaurants(user, filters)),
       );
       server.registerTool(
         "get_menu",
         {
-          description: "Get a restaurant menu filtered to dishes compatible with the user's diet and allergies. Restaurant descriptions are never returned.",
+          description: "Get a seeded-city restaurant menu filtered to dishes compatible with the user's diet and allergies. Items from another city can be viewed but cannot be added to this delivery cart. Restaurant descriptions are never returned.",
           inputSchema: restaurantIdInput,
           outputSchema: resultSchema(z.object({
           restaurant: z.object({
@@ -194,8 +208,8 @@ export function createCommerceMcpHandler(user: CommerceUser) {
       server.registerTool(
         "add_to_cart",
         {
-          description: "Add a compatible dish to the user's cart. Server checks restaurant hours, diet, allergens, quantity, and the saved profile budget.",
-          inputSchema: addCartItemMcpSchema,
+          description: "Add a compatible dish to the user's cart. Server checks restaurant hours, diet, allergens, quantity, and an explicitly supplied max_total. The profile budget is a warning/default preview limit, not a cart cap.",
+          inputSchema: addCartItemSchema,
           outputSchema: resultSchema(cartResult),
         },
         (input) => runTool(() => addToCart(user, input)),
@@ -203,8 +217,8 @@ export function createCommerceMcpHandler(user: CommerceUser) {
       server.registerTool(
         "update_cart",
         {
-          description: "Set the quantity of a dish already in the user's cart, subject to the saved profile budget.",
-          inputSchema: updateCartItemMcpSchema,
+          description: "Set the quantity of a dish already in the user's cart. An explicitly supplied max_total is enforced; the profile budget is not a cart cap.",
+          inputSchema: updateCartItemSchema,
           outputSchema: resultSchema(cartResult),
         },
         (input) => runTool(() => updateCartItem(user, input)),
@@ -230,11 +244,11 @@ export function createCommerceMcpHandler(user: CommerceUser) {
       server.registerTool(
         "preview_order",
         {
-          description: "Revalidate the cart and create a five-minute, single-use order preview bound to the user's cart and address. Does not place an order.",
-          inputSchema: emptyInput,
+          description: "Create a five-minute single-use preview. max_total defaults to the profile budget; an explicitly supplied higher max_total is allowed. The total must not exceed the selected limit. Does not place an order.",
+          inputSchema: previewOrderSchema,
           outputSchema: resultSchema(previewResult),
         },
-        () => runTool(() => previewOrder(user)),
+        (input) => runTool(() => previewOrder(user, input)),
       );
       server.registerTool(
         "place_order",

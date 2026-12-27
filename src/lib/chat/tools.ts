@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   addCartItemSchema,
+  previewOrderSchema,
   removeCartItemSchema,
   searchSchema,
   updateCartItemSchema,
@@ -21,7 +22,7 @@ export const genieMcpToolSchemas = {
   update_cart: { inputSchema: updateCartItemSchema },
   remove_from_cart: { inputSchema: removeCartItemSchema },
   view_cart: { inputSchema: emptySchema },
-  preview_order: { inputSchema: emptySchema },
+  preview_order: { inputSchema: previewOrderSchema },
   track_order: { inputSchema: orderIdSchema },
   cancel_order: { inputSchema: orderIdSchema },
 };

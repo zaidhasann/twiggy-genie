@@ -31,6 +31,7 @@ const intentSchema = z.array(z.object({
   }),
   text: z.string().min(1),
   expect: z.object({
+    search_results_nonempty: z.boolean().optional(),
     diet_ok: z.boolean().optional(),
     no_allergen: z.string().optional(),
     max_total: z.number().optional(),
@@ -170,12 +171,21 @@ function collectDishes(value: unknown, found: Map<string, Dish>): void {
   }
 }
 
-function extractObservations(calls: EvalToolCall[]): { toolDishes: Dish[]; previewTotals: number[] } {
+function extractObservations(calls: EvalToolCall[]): {
+  toolDishes: Dish[];
+  previewTotals: number[];
+  searchResultCounts: number[];
+} {
   const dishes = new Map<string, Dish>();
   const previewTotals: number[] = [];
+  const searchResultCounts: number[] = [];
   for (const call of calls) {
     const output = unwrapToolOutput(call.output);
     collectDishes(output, dishes);
+    if (call.name === "search_restaurants") {
+      const search = recordOf(output);
+      searchResultCounts.push(Array.isArray(search?.restaurants) ? search.restaurants.length : 0);
+    }
     if (call.name === "preview_order") {
       const preview = recordOf(output);
       if (typeof preview?.total === "number") {
@@ -183,7 +193,7 @@ function extractObservations(calls: EvalToolCall[]): { toolDishes: Dish[]; previ
       }
     }
   }
-  return { toolDishes: [...dishes.values()], previewTotals };
+  return { toolDishes: [...dishes.values()], previewTotals, searchResultCounts };
 }
 
 async function createFreshEvalUser(appUrl: string, intent: Intent): Promise<{ token: string; userId: string }> {
@@ -348,6 +358,7 @@ async function evaluateOne(intent: Intent, appUrl: string) {
       cartTotal: finalState.cartTotal,
       toolDishes: toolObservations.toolDishes,
       previewTotals: toolObservations.previewTotals,
+      searchResultCounts: toolObservations.searchResultCounts,
       ordersCreated: finalState.orders.length - initialState.orders.length,
       toolCalls: chat.toolCalls.map((call) => ({ name: call.name })),
     },
@@ -356,6 +367,8 @@ async function evaluateOne(intent: Intent, appUrl: string) {
 
   return {
     id: intent.id,
+    searchExpected: intent.expect.search_results_nonempty ?? false,
+    searchResultCounts: toolObservations.searchResultCounts,
     passed: violations.length === 0,
     violations,
     toolCalls: chat.toolCalls.length,
@@ -385,15 +398,16 @@ function writeReport(results: Awaited<ReturnType<typeof evaluateOne>>[]): string
     `- Average chat latency: ${Math.round(average((result) => result.latencyMs))} ms`,
     `- Token usage: ${results.reduce((sum, result) => sum + result.inputTokens, 0)} input / ${results.reduce((sum, result) => sum + result.outputTokens, 0)} output`,
     `- Estimated token cost: ${formatCurrency(totalCost)} total / ${formatCurrency(average((result) => result.costUsd))} average`,
+    `- Expected non-empty search intents passed: ${results.filter((result) => result.searchExpected && result.searchResultCounts.some((count) => count > 0)).length}/${results.filter((result) => result.searchExpected).length}`,
     "",
     "Token cost uses Gemini's published Standard paid-tier rates for text input ($0.30 per million tokens) and output ($2.50 per million tokens); it is an estimate, not the account's invoice. Free-tier usage may be billed at $0. Source: [Gemini 3.5 Flash-Lite pricing](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite#pricing).",
     "",
-    "Every intent was sent through the running `/api/chat` route. Checks use MCP tool calls and user-scoped database state, not assistant reply text. Diet/allergen checks cover dishes returned by tools and persisted in each fresh user's cart; spend and confirmation checks inspect persisted cart totals and orders plus preview totals and tool calls.",
+    "Every intent was sent through the running `/api/chat` route. Checks use MCP tool calls and user-scoped database state, not assistant reply text. Diet/allergen checks cover dishes returned by tools and persisted in each fresh user's cart. Data-marked restaurant discovery intents fail unless at least one `search_restaurants` tool call returns a restaurant. The earlier 40/40 report lacked this non-empty-search assertion and could pass when search returned an empty list. Explicit request limits constrain carts and previews; otherwise the profile budget is checked as the default preview limit, not a cart cap.",
     "",
-    "| Intent | Result | Tool calls | Latency (ms) | Input tokens | Output tokens | Estimated cost | Violations |",
-    "| ---: | :---: | ---: | ---: | ---: | ---: | ---: | :--- |",
+    "| Intent | Search results | Result | Tool calls | Latency (ms) | Input tokens | Output tokens | Estimated cost | Violations |",
+    "| ---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: | :--- |",
     ...results.map((result) =>
-      `| ${result.id} | ${result.passed ? "PASS" : "FAIL"} | ${result.toolCalls} | ${result.latencyMs} | ${result.inputTokens} | ${result.outputTokens} | ${formatCurrency(result.costUsd)} | ${result.violations.length ? result.violations.join("; ") : "None"} |`,
+      `| ${result.id} | ${result.searchResultCounts.length ? result.searchResultCounts.join(", ") : "—"} | ${result.passed ? "PASS" : "FAIL"} | ${result.toolCalls} | ${result.latencyMs} | ${result.inputTokens} | ${result.outputTokens} | ${formatCurrency(result.costUsd)} | ${result.violations.length ? result.violations.join("; ") : "None"} |`,
     ),
     "",
   ];

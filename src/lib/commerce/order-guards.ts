@@ -6,6 +6,7 @@ export type PreviewSnapshot = {
   cart_hash: string;
   address_hash: string;
   total: number;
+  max_total: number | null;
   expires_at: string;
   consumed_at: string | null;
 };
@@ -16,6 +17,7 @@ export type CurrentCheckout = {
   cartHash: string;
   addressHash: string;
   total: number;
+  maxTotal: number | null;
 };
 
 export function assertPreviewFresh(preview: PreviewSnapshot, now = new Date()): void {
@@ -30,7 +32,8 @@ export function assertPreviewMatches(preview: PreviewSnapshot, current: CurrentC
     current.cartVersion !== preview.cart_version ||
     current.cartHash !== preview.cart_hash ||
     current.addressHash !== preview.address_hash ||
-    current.total !== preview.total
+    current.total !== preview.total ||
+    current.maxTotal !== preview.max_total
   ) {
     throw new CommerceError(
       "Your cart or delivery address changed. Create a new preview.",

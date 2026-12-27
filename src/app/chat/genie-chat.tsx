@@ -9,6 +9,7 @@ import { canConfirmPreview, isExplicitConfirmation, latestPriceLimit } from "@/l
 const cartSchema = z.object({
   cart_id: z.string(),
   total: z.number(),
+  budget_warning: z.string().nullable(),
   items: z.array(z.object({
     item_id: z.string(),
     quantity: z.number(),
@@ -31,6 +32,7 @@ type Preview = {
   confirmation_id: string;
   expires_at: string;
   total: number;
+  max_total: number | null;
   eta_minutes: number;
   address: string;
   restaurant: { name: string };
@@ -100,6 +102,7 @@ function previewOf(value: unknown): Preview | null {
     typeof result.confirmation_id !== "string" ||
     typeof result.expires_at !== "string" ||
     typeof result.total !== "number" ||
+    !(result.max_total === null || typeof result.max_total === "number") ||
     typeof result.eta_minutes !== "number" ||
     typeof result.address !== "string" ||
     typeof restaurant?.name !== "string" ||
@@ -120,6 +123,7 @@ function previewOf(value: unknown): Preview | null {
     confirmation_id: result.confirmation_id,
     expires_at: result.expires_at,
     total: result.total,
+    max_total: result.max_total,
     eta_minutes: result.eta_minutes,
     address: result.address,
     restaurant: { name: restaurant.name },
@@ -444,6 +448,9 @@ export default function GenieChat() {
               <div className="mt-4 flex justify-between border-t border-[#f0e9df] pt-3 font-bold">
                 <span>Total</span><span>₹{cart.total}</span>
               </div>
+              {cart.budget_warning && (
+                <p className="mt-2 text-xs text-[#9d3e2c]">{cart.budget_warning}</p>
+              )}
               {priceLimit !== null && (
                 <p className={`mt-2 text-xs ${cart.total > priceLimit ? "text-[#9d3e2c]" : "text-[#77756d]"}`}>
                   Request limit: ₹{priceLimit}
@@ -467,6 +474,9 @@ export default function GenieChat() {
             <p className="mt-4 text-sm text-[#67665e]">Deliver to: {preview.address}</p>
             <p className="mt-2 flex justify-between border-t border-[#eadfce] pt-3 font-bold">
               <span>Total</span><span>₹{preview.total}</span>
+            </p>
+            <p className="mt-2 text-xs text-[#77756d]">
+              Preview limit: {preview.max_total === null ? "none" : `₹${preview.max_total}`}
             </p>
             {previewExpired ? (
               <p className="mt-3 text-sm font-semibold text-[#9d3e2c]">Preview expired. Ask Genie to create a new one.</p>

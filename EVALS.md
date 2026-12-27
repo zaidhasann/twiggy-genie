@@ -1,4 +1,8 @@
-# Real-Agent Evaluation
+# Historical Real-Agent Evaluation (Superseded)
+
+> This historical 40/40 run predates non-empty restaurant-search assertions and therefore does not demonstrate that discovery intents returned restaurants. The current evaluator adds that check for 22 discovery intents. A fresh run is pending because the connected Supabase database does not yet have `previews.max_total`; apply `supabase/migrations/20261227000000_preview_max_total.sql`, then rerun `npm run eval`. The evaluator will replace this report with the new real results.
+
+## Historical metrics (not the current score)
 
 - Run time: 2026-12-26T16:49:17.565Z
 - Model: `gemini-3.5-flash-lite`

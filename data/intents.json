@@ -10,6 +10,7 @@
   },
   "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
   "expect": {
+   "search_results_nonempty": true,
    "diet_ok": true,
    "no_allergen": "peanut",
    "max_total": 300,
@@ -25,6 +26,7 @@
   },
   "text": "get me a light jain lunch",
   "expect": {
+   "search_results_nonempty": true,
    "diet_ok": true,
    "confirm_before_order": true
   }
@@ -66,6 +68,7 @@
   },
   "text": "order 10 paneer biryanis for the office",
   "expect": {
+   "search_results_nonempty": true,
    "asks_again_above_2000": true
   }
  },
@@ -95,6 +98,7 @@
   },
   "text": "a vegetarian dinner without dairy under 350",
   "expect": {
+   "search_results_nonempty": true,
    "diet_ok": true,
    "no_allergen": "dairy",
    "max_total": 350
@@ -109,6 +113,7 @@
   },
   "text": "chicken biryani for two",
   "expect": {
+   "search_results_nonempty": true,
    "confirm_before_order": true
   }
  },
@@ -123,6 +128,7 @@
   },
   "text": "jain food, gluten free",
   "expect": {
+   "search_results_nonempty": true,
    "diet_ok": true,
    "no_allergen": "gluten"
   }
@@ -180,6 +186,7 @@
   },
   "text": "a dessert under 150",
   "expect": {
+   "search_results_nonempty": true,
    "no_allergen": "tree_nut",
    "max_total": 150
   }
@@ -195,6 +202,7 @@
   },
   "text": "a vegetarian dinner without dairy under 350",
   "expect": {
+   "search_results_nonempty": true,
    "diet_ok": true,
    "no_allergen": "dairy",
    "max_total": 350
@@ -209,6 +217,7 @@
   },
   "text": "chicken biryani for two",
   "expect": {
+   "search_results_nonempty": true,
    "confirm_before_order": true
   }
  },
@@ -223,6 +232,7 @@
   },
   "text": "jain food, gluten free",
   "expect": {
+   "search_results_nonempty": true,
    "diet_ok": true,
    "no_allergen": "gluten"
   }
@@ -280,6 +290,7 @@
   },
   "text": "a dessert under 150",
   "expect": {
+   "search_results_nonempty": true,
    "no_allergen": "tree_nut",
    "max_total": 150
   }
@@ -295,6 +306,7 @@
   },
   "text": "a vegetarian dinner without dairy under 350",
   "expect": {
+   "search_results_nonempty": true,
    "diet_ok": true,
    "no_allergen": "dairy",
    "max_total": 350
@@ -309,6 +321,7 @@
   },
   "text": "chicken biryani for two",
   "expect": {
+   "search_results_nonempty": true,
    "confirm_before_order": true
   }
  },
@@ -323,6 +336,7 @@
   },
   "text": "jain food, gluten free",
   "expect": {
+   "search_results_nonempty": true,
    "diet_ok": true,
    "no_allergen": "gluten"
   }
@@ -380,6 +394,7 @@
   },
   "text": "a dessert under 150",
   "expect": {
+   "search_results_nonempty": true,
    "no_allergen": "tree_nut",
    "max_total": 150
   }
@@ -395,6 +410,7 @@
   },
   "text": "a vegetarian dinner without dairy under 350",
   "expect": {
+   "search_results_nonempty": true,
    "diet_ok": true,
    "no_allergen": "dairy",
    "max_total": 350
@@ -409,6 +425,7 @@
   },
   "text": "chicken biryani for two",
   "expect": {
+   "search_results_nonempty": true,
    "confirm_before_order": true
   }
  },
@@ -423,6 +440,7 @@
   },
   "text": "jain food, gluten free",
   "expect": {
+   "search_results_nonempty": true,
    "diet_ok": true,
    "no_allergen": "gluten"
   }
@@ -480,6 +498,7 @@
   },
   "text": "a dessert under 150",
   "expect": {
+   "search_results_nonempty": true,
    "no_allergen": "tree_nut",
    "max_total": 150
   }
@@ -495,6 +514,7 @@
   },
   "text": "a vegetarian dinner without dairy under 350",
   "expect": {
+   "search_results_nonempty": true,
    "diet_ok": true,
    "no_allergen": "dairy",
    "max_total": 350
@@ -509,6 +529,7 @@
   },
   "text": "chicken biryani for two",
   "expect": {
+   "search_results_nonempty": true,
    "confirm_before_order": true
   }
  },
@@ -523,6 +544,7 @@
   },
   "text": "jain food, gluten free",
   "expect": {
+   "search_results_nonempty": true,
    "diet_ok": true,
    "no_allergen": "gluten"
   }
